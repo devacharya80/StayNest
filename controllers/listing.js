@@ -1,12 +1,16 @@
 const Listing = require("../models/listing.js");
-const { listingSchema } = require("../schema");
 const mbxGeocoding = require("@mapbox/mapbox-sdk/services/geocoding");
 const mapToken = process.env.MAP_TOKEN;
-const geocodingClient = mbxGeocoding({ accessToken: mapToken }); // ✅ use mbxGeocoding
 
 module.exports.index = async (req, res) => {
-  const allListing = await Listing.find({});
-  res.render("listings/index.ejs", { allListing });
+  const search = typeof req.query.q === "string" ? req.query.q.trim() : "";
+  const filter = {};
+  if (search) {
+    const pattern = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+    filter.$or = [{ title: pattern }, { location: pattern }];
+  }
+  const allListing = await Listing.find(filter);
+  res.render("listings/index.ejs", { allListing, search });
 };
 
 module.exports.renderNewForm = (req, res) => {
@@ -28,25 +32,35 @@ module.exports.showListing = async (req, res) => {
     return res.redirect("/listings");
   }
   // console.log(listing);
-  res.render("listings/show.ejs", { listing });
+  res.render("listings/show.ejs", { listing, mapToken: mapToken?.startsWith("pk.") ? mapToken : "" });
 };
 
 module.exports.createListing = async (req, res) => {
-  let response = await geocodingClient
-    .forwardGeocode({
-      query: req.body.listing.location,
-      limit: 1,
-    })
-    .send();
-  const url = req.file.path;
-  const filename = req.file.filename;
-  const result = listingSchema.validate(req.body);
+  if (!req.file?.path) {
+    req.flash("error", "Please upload a photo of your listing.");
+    return res.redirect("/listings/new");
+  }
+
+  let geometry;
+  try {
+    const response = await mbxGeocoding({ accessToken: mapToken })
+      .forwardGeocode({ query: req.body.listing.location, limit: 1 })
+      .send();
+    geometry = response.body?.features?.[0]?.geometry;
+  } catch {
+    req.flash("error", "Location lookup is unavailable. Please try again later.");
+    return res.redirect("/listings/new");
+  }
+  if (!geometry?.coordinates?.length) {
+    req.flash("error", "Location not found. Try a more specific city or address.");
+    return res.redirect("/listings/new");
+  }
+  const { path: url, filename } = req.file;
   const listing = req.body.listing;
   listing.owner = req.user._id;
   listing.image = { url, filename };
-  listing.geometry = response.body.features[0].geometry;
-  const savedListings = await Listing.create(listing);
-  console.log(savedListings.geometry.coordinates);
+  listing.geometry = geometry;
+  await Listing.create(listing);
   req.flash("success", "New Listing Created");
   res.redirect("/listings");
 };

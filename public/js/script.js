@@ -2,6 +2,17 @@
 (() => {
   "use strict";
 
+  const taxSwitch = document.getElementById("switchCheckDefault");
+  if (taxSwitch) {
+    const showTax = () => {
+      document.querySelectorAll(".tax-info").forEach((info) => {
+        info.hidden = !taxSwitch.checked;
+      });
+    };
+    taxSwitch.addEventListener("change", showTax);
+    showTax();
+  }
+
   // Fetch all the forms we want to apply custom Bootstrap validation styles to
   const forms = document.querySelectorAll(".needs-validation");
 

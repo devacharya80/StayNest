@@ -12,7 +12,7 @@ module.exports.createSignup = async (req, res, next) => {
 
     req.login(registeredUser, (err) => {
       if (err) return next(err);
-      req.flash("success", "Welcome to Wanderlust");
+      req.flash("success", "Welcome to StayNest");
       res.redirect("/listings");
     });
   } catch (e) {

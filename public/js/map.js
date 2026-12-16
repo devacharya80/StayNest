@@ -1,20 +1,12 @@
-mapboxgl.accessToken = mapToken;
-const map = new mapboxgl.Map({
-  container: "map", // container ID
-  center: listing.geometry.coordinates, // starting position [lng, lat]. Note that lat must be set between -90 and 90
-  zoom: 8, // starting zoom
-});
-
-// console.log(coordinates, "coordinates");
-
-// Create a default Marker and add it to the map.
-const marker = new mapboxgl.Marker()
-  .setLngLat(listing.geometry.coordinates)
-  .setPopup(
-    new mapboxgl.Popup({ offset: 25 })
-      .setHTML(
-        `<h4>${listing.title}</h4> <p>Exact Location will be Displayed After Booking</p>`,
-      )
-      .setMaxWidth("300px"),
-  )
-  .addTo(map);
+const container = document.getElementById("map");
+if (window.mapboxgl) {
+  const { token, title, coordinates } = container.dataset;
+  const center = JSON.parse(coordinates);
+  const map = new mapboxgl.Map({ container, accessToken: token, center, zoom: 8 });
+  new mapboxgl.Marker()
+    .setLngLat(center)
+    .setPopup(new mapboxgl.Popup({ offset: 25 }).setText(title))
+    .addTo(map);
+} else {
+  container.textContent = "Map unavailable.";
+}
